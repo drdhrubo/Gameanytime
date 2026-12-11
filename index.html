@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Daily Puzzle Challenge - Free Daily Logic Puzzle Game</title>
+    <meta
+      name="description"
+      content="Play Daily Path free in your browser. Draw one continuous line through every cell, hit numbered checkpoints in order, and build your daily streak."
+    />
+    <meta name="theme-color" content="#2B4C7E" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Daily Path" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Daily Puzzle Challenge" />
+    <meta property="og:title" content="Daily Puzzle Challenge - Free Daily Logic Puzzle Game" />
+    <meta
+      property="og:description"
+      content="Play Daily Path free in your browser. Draw one continuous line through every cell, hit numbered checkpoints in order, and build your daily streak."
+    />
+    <meta property="og:image" content="/og-preview.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Daily Puzzle Challenge - Free Daily Logic Puzzle Game" />
+    <meta
+      name="twitter:description"
+      content="Draw one continuous line through every cell and reach the numbered checkpoints in order. A fresh puzzle every day."
+    />
+    <meta name="twitter:image" content="/og-preview.png" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('dpc_state_v1');
+          var theme = 'system';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.state && parsed.state.settings && parsed.state.settings.theme) {
+              theme = parsed.state.settings.theme;
+            }
+          }
+          var isDark =
+            theme === 'dark' ||
+            (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Daily Puzzle Challenge",
+        "alternateName": "Daily Path",
+        "applicationCategory": "GameApplication",
+        "genre": "Puzzle Games",
+        "operatingSystem": "All",
+        "browserRequirements": "Requires JavaScript. Works on desktop, tablet, and mobile browsers.",
+        "description": "Free daily browser logic puzzle game. Draw one continuous path through every grid cell, visiting numbered checkpoints in ascending order.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Daily Puzzle Challenge free to play?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Daily Path is completely free to play in your browser with no downloads, no paywalls, and no pre-game gates."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need an account to play?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No account or sign-up is required. You can start playing immediately and your progress is saved automatically on your device."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "When does the daily puzzle change?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A fresh set of Easy, Medium, and Hard puzzles unlocks every day at 00:00 UTC, identical for players everywhere."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How is the streak counted?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Solving at least one tier (Easy, Medium, or Hard) on the current day extends your streak. Every 7-day streak earns a Streak Freeze that automatically protects one missed day."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I play past puzzles?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Open the Archive page to play any puzzle from the past 30 days. Archive solves count toward your total games solved without affecting your daily streak."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is my progress saved if I switch devices?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Your progress is stored locally in your browser. On the Stats page you can export a JSON backup file and import it on another device at any time."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="bg-[#F7F6F2] text-[#171A1F] dark:bg-[#111418] dark:text-[#F1F3F6] antialiased selection:bg-[#2B4C7E]/20">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

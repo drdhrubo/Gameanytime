@@ -1,0 +1,6 @@
+{
+  "name": "Daily Puzzle Challenge",
+  "description": "Free daily logic puzzle game. Draw one continuous path through every cell and visit numbered checkpoints in order.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

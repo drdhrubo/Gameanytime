@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile and progression summary synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "highestUnlockedLevel": {
+          "type": "number"
+        },
+        "totalLevelsCompleted": {
+          "type": "number"
+        },
+        "userRating": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "highestUnlockedLevel", "totalLevelsCompleted", "createdAt", "updatedAt"]
+    },
+    "LevelSolve": {
+      "title": "LevelSolve",
+      "description": "Best completion record for one of the 100 campaign levels.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "levelNumber": {
+          "type": "number"
+        },
+        "timeSeconds": {
+          "type": "number"
+        },
+        "hintsUsed": {
+          "type": "number"
+        },
+        "stars": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "levelNumber", "timeSeconds", "hintsUsed", "stars", "createdAt", "updatedAt"]
+    },
+    "DailySolve": {
+      "title": "DailySolve",
+      "description": "Completion record for a daily or archive puzzle tier.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["daily", "archive"]
+        },
+        "timeSeconds": {
+          "type": "number"
+        },
+        "hintsUsed": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "date", "tier", "mode", "timeSeconds", "hintsUsed", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user progression summary document owned by userId."
+    },
+    "/users/{userId}/levelSolves/{levelId}": {
+      "schema": { "$ref": "#/entities/LevelSolve" },
+      "description": "Completed level records (level_1 .. level_100) owned by userId."
+    },
+    "/users/{userId}/dailySolves/{solveId}": {
+      "schema": { "$ref": "#/entities/DailySolve" },
+      "description": "Completed daily and archive puzzle records owned by userId."
+    }
+  }
+}

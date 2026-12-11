@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas-light: #F7F6F2;
+  --color-surface-light: #FFFFFF;
+  --color-canvas-dark: #111418;
+  --color-surface-dark: #1A1F26;
+
+  /* 6-color color-blind-safe palette (Okabe-Ito calibrated) */
+  --color-brand-indigo: #2B4C7E;
+  --color-brand-sky: #0284C7;
+  --color-brand-teal: #0D9488;
+  --color-brand-amber: #D97706;
+  --color-brand-vermilion: #DC2626;
+  --color-brand-plum: #7C3AED;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes gentle-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  70% { transform: scale(1.45); opacity: 0; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes demo-trace {
+  0%, 10% { stroke-dashoffset: 240; opacity: 0.3; }
+  55%, 85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes demo-cursor {
+  0%, 10% { transform: translate(34px, 34px) scale(0.92); opacity: 0; }
+  20% { transform: translate(34px, 34px) scale(1); opacity: 1; }
+  45% { transform: translate(118px, 34px) scale(1); opacity: 1; }
+  70% { transform: translate(202px, 34px) scale(1); opacity: 1; }
+  86% { transform: translate(202px, 118px) scale(1); opacity: 0.9; }
+  96%, 100% { transform: translate(202px, 118px) scale(0.92); opacity: 0; }
+}
+
+.animate-shake {
+  animation: gentle-shake 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-demo-trace {
+  stroke-dasharray: 240;
+  animation: demo-trace 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-demo-cursor {
+  animation: demo-cursor 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shake,
+  .animate-pulse-ring,
+  .animate-demo-trace,
+  .animate-demo-cursor {
+    animation: none !important;
+  }
+}
+
+.reduced-motion .animate-shake,
+.reduced-motion .animate-pulse-ring,
+.reduced-motion .animate-demo-trace,
+.reduced-motion .animate-demo-cursor {
+  animation: none !important;
+}

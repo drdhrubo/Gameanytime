@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Daily Puzzle Challenge",
+  "short_name": "Daily Path",
+  "description": "Free daily logic puzzle game. Draw one continuous path through every cell and visit numbered checkpoints in order.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#2B4C7E",
+  "background_color": "#F7F6F2",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
