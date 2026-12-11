@@ -43,9 +43,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const state = useGameStore.getState();
           const merged = await syncAndMergeProgress(nextUser, {
             highestUnlockedLevel: state.highestUnlockedLevel,
+            totalLevelsCompleted: Math.max(
+              state.totalLevelsCompleted,
+              Object.keys(state.levelSolves).length
+            ),
             levelSolves: state.levelSolves,
             dailySolves: state.dailySolves,
             archiveSolves: state.archiveSolves,
+            rewardClaims: state.rewardClaims,
+            cryptoWithdrawals: state.cryptoWithdrawals,
             userRating: state.userRating,
           });
           useGameStore.getState().mergeCloudState(merged);

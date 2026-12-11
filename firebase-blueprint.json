@@ -36,7 +36,7 @@
     },
     "LevelSolve": {
       "title": "LevelSolve",
-      "description": "Best completion record for one of the 100 campaign levels.",
+      "description": "Best completion record for any campaign level (1 .. 100,000,000).",
       "type": "object",
       "properties": {
         "uid": {
@@ -102,6 +102,91 @@
         }
       },
       "required": ["uid", "date", "tier", "mode", "timeSeconds", "hintsUsed", "createdAt"]
+    },
+    "RewardClaim": {
+      "title": "RewardClaim",
+      "description": "Milestone reward claim request requiring manual operator review and payout.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "milestoneLevels": {
+          "type": "number"
+        },
+        "rewardUsd": {
+          "type": "number"
+        },
+        "levelsCompletedAtClaim": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_review", "approved", "paid"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "milestoneLevels", "rewardUsd", "levelsCompletedAtClaim", "status", "createdAt", "updatedAt"]
+    },
+    "CryptoWithdrawal": {
+      "title": "CryptoWithdrawal",
+      "description": "Cryptocurrency withdrawal request (minimum $500 USD) subject to manual operator verification.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "asset": {
+          "type": "string",
+          "enum": ["USDT_TRC20", "USDT_ERC20", "USDC_SOL", "BTC", "ETH", "SOL"]
+        },
+        "walletAddress": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9]+$"
+        },
+        "amountUsd": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_review", "approved", "paid"]
+        },
+        "txHash": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "asset", "walletAddress", "amountUsd", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -111,11 +196,19 @@
     },
     "/users/{userId}/levelSolves/{levelId}": {
       "schema": { "$ref": "#/entities/LevelSolve" },
-      "description": "Completed level records (level_1 .. level_100) owned by userId."
+      "description": "Completed level records (level_1 .. level_100000000) owned by userId."
     },
     "/users/{userId}/dailySolves/{solveId}": {
       "schema": { "$ref": "#/entities/DailySolve" },
       "description": "Completed daily and archive puzzle records owned by userId."
+    },
+    "/users/{userId}/rewardClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/RewardClaim" },
+      "description": "Milestone payout claim requests (milestone_100 .. milestone_100000000) owned by userId."
+    },
+    "/users/{userId}/cryptoWithdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/CryptoWithdrawal" },
+      "description": "Cryptocurrency withdrawal requests ($500 minimum) owned by userId."
     }
   }
 }

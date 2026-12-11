@@ -65,6 +65,18 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     return new Set(hintPreview.map((c) => `${c.row},${c.col}`));
   }, [hintPreview]);
 
+  const nextTargetCpNum = useMemo(() => {
+    if (won) return null;
+    let highest = 0;
+    for (const c of path) {
+      const cp = checkpointMap.get(`${c.row},${c.col}`);
+      if (cp !== undefined && cp > highest) {
+        highest = cp;
+      }
+    }
+    return Math.min(puzzle.checkpoints.length, highest + 1);
+  }, [won, path, checkpointMap, puzzle.checkpoints.length]);
+
   const getCellFromPointer = useCallback(
     (clientX: number, clientY: number): Cell | null => {
       const el = gridRef.current;
@@ -217,10 +229,10 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onKeyDown={handleKeyDown}
-        className={`relative aspect-square w-full rounded-2xl p-2 sm:p-2.5 bg-white dark:bg-[#1A1F26] border-2 touch-none outline-none transition-colors duration-150 focus-visible:ring-4 focus-visible:ring-[#2B4C7E]/30 dark:focus-visible:ring-[#6C9BFF]/30 ${
+        className={`relative aspect-square w-full rounded-2xl p-2 sm:p-2.5 bg-white dark:bg-[#1A1F26] border-2 touch-none outline-none transition-all duration-150 focus-visible:ring-4 focus-visible:ring-[#2B4C7E]/30 dark:focus-visible:ring-[#6C9BFF]/30 ${
           won
-            ? 'border-[#0D9488] dark:border-[#2DD4BF]'
-            : 'border-[#DEDBD2] dark:border-[#2D3542]'
+            ? 'border-[#0D9488] dark:border-[#2DD4BF] shadow-[0_0_0_4px_rgba(13,148,136,0.12)] dark:shadow-[0_0_0_4px_rgba(45,212,191,0.12)]'
+            : 'border-[#DEDBD2] dark:border-[#2D3542] shadow-xs'
         } ${shaking ? 'animate-shake' : ''}`}
       >
         {/* Grid cells */}
@@ -242,6 +254,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             const isHint = hintSet.has(key);
             const isStart = cpNum === 1;
             const isFinal = cpNum === totalCheckpoints;
+            const isNextTarget = cpNum !== undefined && cpNum === nextTargetCpNum && !isVisited;
 
             return (
               <div
@@ -249,11 +262,13 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                 data-cell={`${row}-${col}`}
                 data-visited={isVisited ? 'true' : 'false'}
                 className={`relative flex items-center justify-center rounded-lg sm:rounded-xl border transition-colors duration-150 ${
-                  isVisited
-                    ? 'bg-[#2B4C7E]/10 border-[#2B4C7E]/25 dark:bg-[#4F7AC2]/18 dark:border-[#6C9BFF]/30'
-                    : isHint
-                      ? 'bg-[#D97706]/15 border-[#D97706] border-dashed dark:bg-[#FBBF24]/15 dark:border-[#FBBF24]'
-                      : 'bg-[#F7F6F2] border-[#E6E3DA] dark:bg-[#13171D] dark:border-[#252C37]'
+                  won && isVisited
+                    ? 'bg-[#0D9488]/10 border-[#0D9488]/30 dark:bg-[#2DD4BF]/12 dark:border-[#2DD4BF]/30'
+                    : isVisited
+                      ? 'bg-[#2B4C7E]/10 border-[#2B4C7E]/25 dark:bg-[#4F7AC2]/18 dark:border-[#6C9BFF]/30'
+                      : isHint
+                        ? 'bg-[#D97706]/15 border-[#D97706] border-dashed dark:bg-[#FBBF24]/15 dark:border-[#FBBF24]'
+                        : 'bg-[#F7F6F2] border-[#E6E3DA] hover:border-[#2B4C7E]/45 dark:bg-[#13171D] dark:border-[#252C37] dark:hover:border-[#6C9BFF]/45'
                 }`}
               >
                 {cpNum !== undefined && (
@@ -270,8 +285,12 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                           : 'rounded-full'
                     } ${
                       isVisited
-                        ? 'bg-[#2B4C7E] text-white dark:bg-[#4F7AC2] shadow-sm scale-105'
-                        : 'bg-white text-[#171A1F] border-2 border-[#2B4C7E] dark:bg-[#1F2630] dark:text-[#F1F3F6] dark:border-[#6C9BFF]'
+                        ? won
+                          ? 'bg-[#0D9488] text-white dark:bg-[#2DD4BF] dark:text-[#0F1419] shadow-sm scale-105'
+                          : 'bg-[#2B4C7E] text-white dark:bg-[#4F7AC2] shadow-sm scale-105'
+                        : isNextTarget
+                          ? 'bg-white text-[#171A1F] border-2 border-[#D97706] ring-2 ring-[#D97706]/30 ring-offset-1 dark:bg-[#1F2630] dark:text-[#F1F3F6] dark:border-[#FBBF24] dark:ring-[#FBBF24]/30 dark:ring-offset-[#13171D]'
+                          : 'bg-white text-[#171A1F] border-2 border-[#2B4C7E] dark:bg-[#1F2630] dark:text-[#F1F3F6] dark:border-[#6C9BFF]'
                     }`}
                   >
                     {cpNum}

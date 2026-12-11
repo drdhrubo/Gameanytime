@@ -8,9 +8,10 @@ import {
 } from '../game/dates';
 import { calculateStreaks, computeStatsSummary } from '../game/retention';
 import { buildShareText } from '../game/share';
-import { HINT_PENALTY_SECONDS, Puzzle, TIER_CONFIGS, Tier } from '../game/types';
+import { HINT_PENALTY_SECONDS, Puzzle } from '../game/types';
 import { useGameStore } from '../store/useGameStore';
 import { trackEvent } from '../utils/analytics';
+import { Link } from '../utils/router';
 import { Button, Card } from './ui/Primitives';
 
 interface ResultPanelProps {
@@ -30,10 +31,11 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
     dailySolves,
     archiveSolves,
     levelSolves,
+    totalLevelsCompleted,
+    highestUnlockedLevel,
     practiceSolvesCount,
     userRating,
     submitRating,
-    selectDailyTier,
     showToast,
   } = useGameStore();
 
@@ -55,12 +57,9 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
     archiveSolves,
     practiceSolvesCount,
     undefined,
-    Object.keys(levelSolves).length
+    Math.max(totalLevelsCompleted, Object.keys(levelSolves).length)
   );
   const showRatingPrompt = stats.totalGamesSolved >= 3;
-
-  const nextTier: Tier | null =
-    puzzle.tier === 'easy' ? 'medium' : puzzle.tier === 'medium' ? 'hard' : null;
 
   const handleQuickCopy = async () => {
     const text = buildShareText({
@@ -71,11 +70,11 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       playerPath: path,
       siteUrl: window.location.origin,
     });
-    trackEvent('share_click', { method: 'copy_inline', tier: puzzle.tier });
+    trackEvent('share_click', { method: 'copy_inline', tier: 'hard' });
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      trackEvent('share_complete', { method: 'copy_inline', tier: puzzle.tier });
+      trackEvent('share_complete', { method: 'copy_inline', tier: 'hard' });
       showToast('Result copied to clipboard!', 'success');
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -91,11 +90,10 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
-            Puzzle Complete
+            Hard Puzzle Complete{streak > 0 && mode === 'daily' ? ` · ${streak}d Streak` : ''}
           </p>
           <h2 className="text-xl font-bold tracking-tight mt-0.5">
-            {puzzle.puzzleNumber >= 1 ? `Puzzle #${puzzle.puzzleNumber}` : puzzle.date} ·{' '}
-            {TIER_CONFIGS[puzzle.tier].label}
+            {puzzle.puzzleNumber >= 1 ? `Puzzle #${puzzle.puzzleNumber}` : puzzle.date} · 7×7 Hard
           </h2>
         </div>
         <div className="text-right tabular-nums">
@@ -114,7 +112,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
 
       {mode === 'daily' && (
         <div className="mt-4 pt-4 border-t border-[#ECE9E0] dark:border-[#2A313C] flex items-center justify-between gap-4 text-sm">
-          <span className="text-[#555E6B] dark:text-[#9AA5B5]">Next puzzle in</span>
+          <span className="text-[#555E6B] dark:text-[#9AA5B5]">Next Hard puzzle in</span>
           <div className="text-right">
             <span className="font-mono font-semibold tabular-nums text-[#171A1F] dark:text-[#F1F3F6]">
               {countdown}
@@ -139,15 +137,12 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           {copied ? 'Copied!' : 'Copy'}
         </Button>
-        {nextTier && (
-          <Button
-            variant="secondary"
-            onClick={() => selectDailyTier(nextTier)}
-          >
-            <span>Play {TIER_CONFIGS[nextTier].label}</span>
+        <Link to="/levels">
+          <Button variant="secondary">
+            <span>Campaign Lv {highestUnlockedLevel.toLocaleString()}</span>
             <ArrowRight className="w-4 h-4" />
           </Button>
-        )}
+        </Link>
       </div>
 
       {showRatingPrompt && (

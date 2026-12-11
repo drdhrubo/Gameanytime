@@ -97,7 +97,7 @@ function AppContent() {
       case '/practice':
         return (
           <Suspense fallback={routeFallback}>
-            <LevelsPage />
+            <LevelsPage onOpenAuth={() => setAuthModalOpen(true)} />
           </Suspense>
         );
       case '/about':

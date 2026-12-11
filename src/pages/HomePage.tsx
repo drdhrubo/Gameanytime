@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  Award,
   Lightbulb,
   Play,
   RotateCcw,
@@ -10,16 +12,18 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { FEATURES } from '../config/features';
-import { formatDisplayDate, formatTimeMmSs, getTodayUtc } from '../game/dates';
-import { MAX_HINTS_PER_PUZZLE, TIER_CONFIGS, Tier } from '../game/types';
+import { formatDisplayDate, formatTimeMmSs } from '../game/dates';
+import { REWARD_MILESTONES } from '../game/levels';
+import { MAX_HINTS_PER_PUZZLE } from '../game/types';
 import { useGameStore } from '../store/useGameStore';
 import { getExperimentFlags, trackEvent } from '../utils/analytics';
+import { Link } from '../utils/router';
 import { BelowBoardContent } from '../components/BelowBoardContent';
 import { PuzzleBoard } from '../components/PuzzleBoard';
 import { ResultPanel } from '../components/ResultPanel';
 import { ShareModal } from '../components/ShareModal';
 import { TutorialOverlay } from '../components/TutorialOverlay';
-import { Button, ProgressBar, Tabs } from '../components/ui/Primitives';
+import { Button, Card, ProgressBar } from '../components/ui/Primitives';
 
 interface HomePageProps {
   forceTutorial: boolean;
@@ -34,6 +38,9 @@ export const HomePage: React.FC<HomePageProps> = ({
     mode,
     activeDate,
     activeTier,
+    highestUnlockedLevel,
+    totalLevelsCompleted,
+    levelSolves,
     path,
     elapsedSeconds,
     hintsUsed,
@@ -42,12 +49,9 @@ export const HomePage: React.FC<HomePageProps> = ({
     status,
     invalidShakeTick,
     announcement,
-    dailySolves,
-    archiveSolves,
     tutorialDone,
     settings,
     getActivePuzzle,
-    selectDailyTier,
     openDailyToday,
     startAtOrExtendTo,
     stepDirection,
@@ -89,9 +93,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [showTutorial, status]);
 
   const experiments = useMemo(() => getExperimentFlags(), []);
-  const today = getTodayUtc();
-  const solveMapForDate =
-    mode === 'archive' ? archiveSolves[activeDate] : dailySolves[today];
 
   useEffect(() => {
     if (mode === 'levels') {
@@ -100,27 +101,47 @@ export const HomePage: React.FC<HomePageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const tierTabs = (['easy', 'medium', 'hard'] as Tier[]).map((t) => ({
-    value: t,
-    label: TIER_CONFIGS[t].label,
-    done: Boolean(solveMapForDate?.[t]),
-  }));
-
   const maxHints = MAX_HINTS_PER_PUZZLE + extraHintsGranted;
   const hintsRemaining = Math.max(0, maxHints - hintsUsed);
   const totalCells = puzzle.size * puzzle.size;
 
+  const nextCheckpointNum = useMemo(() => {
+    if (status === 'won') return null;
+    const cpMap = new Map<string, number>();
+    for (const cp of puzzle.checkpoints) {
+      cpMap.set(`${cp.row},${cp.col}`, cp.num);
+    }
+    let highest = 0;
+    for (const c of path) {
+      const cp = cpMap.get(`${c.row},${c.col}`);
+      if (cp !== undefined && cp > highest) {
+        highest = cp;
+      }
+    }
+    return Math.min(puzzle.checkpoints.length, highest + 1);
+  }, [status, puzzle.checkpoints, path]);
+
+  const completedLevels = Math.max(
+    totalLevelsCompleted,
+    Object.keys(levelSolves).length
+  );
+  const nextMilestone =
+    REWARD_MILESTONES.find((m) => completedLevels < m.levelsRequired) ??
+    REWARD_MILESTONES[REWARD_MILESTONES.length - 1];
+
   const heroCtaLabel =
     experiments.heroCtaCopy === 'start_number' && puzzle.puzzleNumber >= 1
       ? `Start Puzzle #${puzzle.puzzleNumber}`
-      : "Play Today's Puzzle";
+      : 'Start Hard Path';
 
   const handleHeroStart = () => {
     const cp1 = puzzle.checkpoints.find((c) => c.num === 1);
     if (cp1 && path.length === 0) {
       startAtOrExtendTo({ row: cp1.row, col: cp1.col });
     }
-    const boardEl = boardSectionRef.current?.querySelector<HTMLElement>('[data-testid="puzzle-board"]');
+    const boardEl = boardSectionRef.current?.querySelector<HTMLElement>(
+      '[data-testid="puzzle-board"]'
+    );
     boardEl?.focus();
   };
 
@@ -140,7 +161,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             onComplete={() => {
               completeTutorial();
               onTutorialDone();
-              showToast('Nice! Here is today’s puzzle.', 'success');
+              showToast('Nice! Here is today’s Hard puzzle.', 'success');
             }}
             onSkip={() => {
               completeTutorial();
@@ -158,49 +179,53 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2B4C7E] dark:text-[#6C9BFF] hover:underline mb-2 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to today’s puzzle
+                  Back to today’s Hard puzzle
                 </button>
               )}
 
               <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[#555E6B] dark:text-[#9AA5B5]">
-                <span>
-                  {mode === 'archive' ? 'Archive Puzzle' : 'Daily Path'}
+                <span className="font-semibold text-[#2B4C7E] dark:text-[#6C9BFF]">
+                  {mode === 'archive' ? 'Archive Hard' : 'Daily Hard'}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{formatDisplayDate(activeDate)}</span>
                 <span aria-hidden="true">·</span>
-                <span>{puzzle.size}×{puzzle.size} Grid</span>
+                <span className="tabular-nums">{puzzle.size}×{puzzle.size} Grid</span>
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1 text-balance">
                 {puzzle.puzzleNumber >= 1
                   ? `Puzzle #${puzzle.puzzleNumber}`
-                  : `Today’s Puzzle`}
+                  : 'Today’s Hard Puzzle'}
               </h1>
-
-              <div className="mt-3.5">
-                <Tabs
-                  options={tierTabs}
-                  value={activeTier}
-                  onChange={selectDailyTier}
-                  ariaLabel="Select puzzle difficulty"
-                />
-              </div>
             </div>
 
             {/* Compact HUD Strip above the board */}
-            <div className="flex items-center justify-between gap-3 mb-2.5 px-1">
-              <div className="flex items-center gap-3 text-sm">
+            <div className="flex items-center justify-between gap-2 mb-2.5 px-1">
+              <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm whitespace-nowrap">
                 <span className="font-mono font-semibold tabular-nums text-[#171A1F] dark:text-[#F1F3F6]">
                   {formatTimeMmSs(elapsedSeconds)}
                 </span>
-                <span aria-hidden="true" className="text-[#C9C4B8] dark:text-[#3A4352]">|</span>
-                <span className="text-xs sm:text-sm text-[#555E6B] dark:text-[#9AA5B5] tabular-nums">
-                  {path.length}/{totalCells} cells
+                <span aria-hidden="true" className="text-[#C9C4B8] dark:text-[#3A4352]">
+                  |
                 </span>
+                <span className="text-[#555E6B] dark:text-[#9AA5B5] tabular-nums">
+                  {path.length}/{totalCells}
+                  <span className="hidden sm:inline"> cells</span>
+                </span>
+                {nextCheckpointNum !== null && (
+                  <>
+                    <span aria-hidden="true" className="text-[#C9C4B8] dark:text-[#3A4352]">
+                      |
+                    </span>
+                    <span className="font-semibold text-[#D97706] dark:text-[#FBBF24] tabular-nums">
+                      Next #{nextCheckpointNum}/{puzzle.checkpoints.length}
+                    </span>
+                  </>
+                )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 shrink-0">
                 {status === 'idle' && path.length === 0 && (
                   <Button
                     variant="primary"
@@ -209,7 +234,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={handleHeroStart}
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    {heroCtaLabel}
+                    <span className="sm:hidden">Start</span>
+                    <span className="hidden sm:inline">{heroCtaLabel}</span>
                   </Button>
                 )}
                 <button
@@ -307,10 +333,30 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
 
                 <p className="text-center text-xs text-[#555E6B] dark:text-[#9AA5B5]">
-                  Drag from 1 through every square in order. Hints add +15s.
+                  Drag or use Arrows from #1 through every square in order · Hints add +15s
                 </p>
               </div>
             )}
+
+            {/* Quick Campaign Callout */}
+            <Card className="mt-5 p-3.5 sm:p-4 max-w-[460px] mx-auto flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#D97706] dark:text-[#FBBF24]">
+                  <Award className="w-3.5 h-3.5 shrink-0" />
+                  <span>100M Hard Campaign · Rewards</span>
+                </div>
+                <p className="text-xs sm:text-sm text-[#4A5362] dark:text-[#A3AEBE] mt-0.5 tabular-nums">
+                  Lv {highestUnlockedLevel.toLocaleString()} ready · Next reward {nextMilestone.label} at{' '}
+                  {nextMilestone.levelsRequired.toLocaleString()} lvls
+                </p>
+              </div>
+              <Link to="/levels" className="shrink-0">
+                <Button variant="secondary" size="sm">
+                  <span>Play Levels</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </Card>
           </>
         )}
       </div>

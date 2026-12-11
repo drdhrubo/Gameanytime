@@ -10,7 +10,9 @@ import {
   validatePath,
 } from '../game/engine';
 import {
+  CryptoWithdrawalRecord,
   LevelSolveRecord,
+  RewardClaimRecord,
   TOTAL_LEVELS,
   calculateLevelStars,
   generateCampaignLevel,
@@ -88,7 +90,10 @@ interface GameStoreState {
   dailySolves: DailyProgressMap;
   archiveSolves: DailyProgressMap;
   highestUnlockedLevel: number;
+  totalLevelsCompleted: number;
   levelSolves: Record<number, LevelSolveRecord>;
+  rewardClaims: Record<number, RewardClaimRecord>;
+  cryptoWithdrawals: CryptoWithdrawalRecord[];
   practiceSolvesCount: number;
   tutorialDone: boolean;
   userRating: number | null;
@@ -107,6 +112,8 @@ interface GameStoreState {
   openDailyToday: (tier?: Tier) => void;
   openLevel: (levelNumber: number) => void;
   mergeCloudState: (cloud: CloudUserProgress) => void;
+  recordRewardClaim: (claim: RewardClaimRecord) => void;
+  recordCryptoWithdrawal: (withdrawal: CryptoWithdrawalRecord) => void;
 
   // Path manipulation
   startAtOrExtendTo: (cell: Cell) => void;
@@ -235,7 +242,7 @@ export const useGameStore = create<GameStoreState>()(
       return {
         mode: 'daily',
         activeDate: initialToday,
-        activeTier: 'easy',
+        activeTier: 'hard',
         activeLevelNumber: 1,
 
         path: [],
@@ -252,7 +259,10 @@ export const useGameStore = create<GameStoreState>()(
         dailySolves: {},
         archiveSolves: {},
         highestUnlockedLevel: 1,
+        totalLevelsCompleted: 0,
         levelSolves: {},
+        rewardClaims: {},
+        cryptoWithdrawals: [],
         practiceSolvesCount: 0,
         tutorialDone: false,
         userRating: null,
@@ -296,10 +306,11 @@ export const useGameStore = create<GameStoreState>()(
           }
         },
 
-        selectDailyTier: (tier) => {
+        selectDailyTier: () => {
           const state = get();
           const targetDate = state.mode === 'archive' ? state.activeDate : getTodayUtc();
           const targetMode: PlayMode = state.mode === 'archive' ? 'archive' : 'daily';
+          const tier: Tier = 'hard';
 
           const curKey = makeBoardKey(
             state.mode,
@@ -332,17 +343,17 @@ export const useGameStore = create<GameStoreState>()(
             activeTier: tier,
             inProgressByKey: nextInProgress,
             hintPreview: [],
-            announcement: `Switched to ${tier} puzzle.`,
+            announcement: 'Hard puzzle active.',
             ...loaded,
           });
         },
 
-        openArchivePuzzle: (dateStr, tier) => {
+        openArchivePuzzle: (dateStr) => {
           const state = get();
           const today = getTodayUtc();
           const isToday = dateStr === today;
           const nextMode: PlayMode = isToday ? 'daily' : 'archive';
-          const nextTier = tier ?? state.activeTier;
+          const nextTier: Tier = 'hard';
 
           const loaded = loadBoardState(
             state,
@@ -358,15 +369,15 @@ export const useGameStore = create<GameStoreState>()(
             activeDate: dateStr,
             activeTier: nextTier,
             hintPreview: [],
-            announcement: `Opened puzzle for ${dateStr}.`,
+            announcement: `Opened hard puzzle for ${dateStr}.`,
             ...loaded,
           });
         },
 
-        openDailyToday: (tier) => {
+        openDailyToday: () => {
           const today = getTodayUtc();
           const state = get();
-          const nextTier = tier ?? state.activeTier;
+          const nextTier: Tier = 'hard';
           const loaded = loadBoardState(
             state,
             'daily',
@@ -412,8 +423,24 @@ export const useGameStore = create<GameStoreState>()(
               cloud.highestUnlockedLevel
             );
             const levelSolves = { ...state.levelSolves, ...cloud.levelSolves };
+            const totalLevelsCompleted = Math.max(
+              state.totalLevelsCompleted,
+              cloud.totalLevelsCompleted,
+              Object.keys(levelSolves).length
+            );
             const dailySolves = { ...state.dailySolves, ...cloud.dailySolves };
             const archiveSolves = { ...state.archiveSolves, ...cloud.archiveSolves };
+            const rewardClaims = { ...state.rewardClaims, ...cloud.rewardClaims };
+            const withdrawalMap = new Map<string, CryptoWithdrawalRecord>();
+            for (const w of state.cryptoWithdrawals) {
+              withdrawalMap.set(w.id, w);
+            }
+            for (const w of cloud.cryptoWithdrawals ?? []) {
+              withdrawalMap.set(w.id, w);
+            }
+            const cryptoWithdrawals = Array.from(withdrawalMap.values()).sort((a, b) =>
+              b.requestedAt.localeCompare(a.requestedAt)
+            );
             const userRating = state.userRating ?? cloud.userRating;
 
             const reloaded = loadBoardState(
@@ -431,13 +458,34 @@ export const useGameStore = create<GameStoreState>()(
 
             return {
               highestUnlockedLevel,
+              totalLevelsCompleted,
               levelSolves,
               dailySolves,
               archiveSolves,
+              rewardClaims,
+              cryptoWithdrawals,
               userRating,
               ...reloaded,
             };
           });
+        },
+
+        recordRewardClaim: (claim) => {
+          set((state) => ({
+            rewardClaims: {
+              ...state.rewardClaims,
+              [claim.milestoneLevels]: claim,
+            },
+          }));
+        },
+
+        recordCryptoWithdrawal: (withdrawal) => {
+          set((state) => ({
+            cryptoWithdrawals: [
+              withdrawal,
+              ...state.cryptoWithdrawals.filter((w) => w.id !== withdrawal.id),
+            ],
+          }));
         },
 
         startAtOrExtendTo: (cell) => {
@@ -543,6 +591,10 @@ export const useGameStore = create<GameStoreState>()(
             let nextArchive = state.archiveSolves;
             let nextLevelSolves = state.levelSolves;
             let nextHighestLevel = state.highestUnlockedLevel;
+            let nextTotalCompleted = Math.max(
+              state.totalLevelsCompleted,
+              Object.keys(state.levelSolves).length
+            );
 
             const currentUser = auth.currentUser;
 
@@ -568,6 +620,12 @@ export const useGameStore = create<GameStoreState>()(
                 ...state.levelSolves,
                 [lvl]: bestRec,
               };
+              if (!existingRec) {
+                nextTotalCompleted = Math.max(
+                  nextTotalCompleted + 1,
+                  Object.keys(nextLevelSolves).length
+                );
+              }
               nextHighestLevel = Math.min(
                 TOTAL_LEVELS,
                 Math.max(state.highestUnlockedLevel, lvl + 1)
@@ -578,7 +636,7 @@ export const useGameStore = create<GameStoreState>()(
                   currentUser,
                   bestRec,
                   nextHighestLevel,
-                  Object.keys(nextLevelSolves).length
+                  nextTotalCompleted
                 ).catch((err) => console.error('Cloud level save failed:', err));
               }
             } else {
@@ -645,6 +703,7 @@ export const useGameStore = create<GameStoreState>()(
               archiveSolves: nextArchive,
               levelSolves: nextLevelSolves,
               highestUnlockedLevel: nextHighestLevel,
+              totalLevelsCompleted: nextTotalCompleted,
               announcement: `Puzzle solved in ${finalTime} seconds!`,
               lastMilestoneCelebrated: milestone ?? state.lastMilestoneCelebrated,
             });
@@ -890,7 +949,13 @@ export const useGameStore = create<GameStoreState>()(
               dailySolves: s.dailySolves,
               archiveSolves: s.archiveSolves,
               highestUnlockedLevel: s.highestUnlockedLevel,
+              totalLevelsCompleted: Math.max(
+                s.totalLevelsCompleted,
+                Object.keys(s.levelSolves).length
+              ),
               levelSolves: s.levelSolves,
+              rewardClaims: s.rewardClaims,
+              cryptoWithdrawals: s.cryptoWithdrawals,
               practiceSolvesCount: s.practiceSolvesCount,
               tutorialDone: s.tutorialDone,
               userRating: s.userRating,
@@ -911,26 +976,40 @@ export const useGameStore = create<GameStoreState>()(
             ) {
               return { ok: false, error: 'Unrecognized backup file format.' };
             }
-            set((s) => ({
-              dailySolves: parsed.dailySolves ?? s.dailySolves,
-              archiveSolves: parsed.archiveSolves ?? s.archiveSolves,
-              highestUnlockedLevel:
-                typeof parsed.highestUnlockedLevel === 'number'
-                  ? Math.max(s.highestUnlockedLevel, parsed.highestUnlockedLevel)
-                  : s.highestUnlockedLevel,
-              levelSolves: parsed.levelSolves ?? s.levelSolves,
-              practiceSolvesCount:
-                typeof parsed.practiceSolvesCount === 'number'
-                  ? parsed.practiceSolvesCount
-                  : s.practiceSolvesCount,
-              tutorialDone:
-                typeof parsed.tutorialDone === 'boolean'
-                  ? parsed.tutorialDone
-                  : s.tutorialDone,
-              userRating:
-                typeof parsed.userRating === 'number' ? parsed.userRating : s.userRating,
-              settings: parsed.settings ? { ...s.settings, ...parsed.settings } : s.settings,
-            }));
+            set((s) => {
+              const levelSolves = parsed.levelSolves ?? s.levelSolves;
+              return {
+                dailySolves: parsed.dailySolves ?? s.dailySolves,
+                archiveSolves: parsed.archiveSolves ?? s.archiveSolves,
+                highestUnlockedLevel:
+                  typeof parsed.highestUnlockedLevel === 'number'
+                    ? Math.max(s.highestUnlockedLevel, parsed.highestUnlockedLevel)
+                    : s.highestUnlockedLevel,
+                totalLevelsCompleted: Math.max(
+                  s.totalLevelsCompleted,
+                  typeof parsed.totalLevelsCompleted === 'number'
+                    ? parsed.totalLevelsCompleted
+                    : 0,
+                  Object.keys(levelSolves).length
+                ),
+                levelSolves,
+                rewardClaims: parsed.rewardClaims ?? s.rewardClaims,
+                cryptoWithdrawals: Array.isArray(parsed.cryptoWithdrawals)
+                  ? parsed.cryptoWithdrawals
+                  : s.cryptoWithdrawals,
+                practiceSolvesCount:
+                  typeof parsed.practiceSolvesCount === 'number'
+                    ? parsed.practiceSolvesCount
+                    : s.practiceSolvesCount,
+                tutorialDone:
+                  typeof parsed.tutorialDone === 'boolean'
+                    ? parsed.tutorialDone
+                    : s.tutorialDone,
+                userRating:
+                  typeof parsed.userRating === 'number' ? parsed.userRating : s.userRating,
+                settings: parsed.settings ? { ...s.settings, ...parsed.settings } : s.settings,
+              };
+            });
             get().showToast('Progress imported successfully.', 'success');
             return { ok: true };
           } catch {
@@ -943,7 +1022,7 @@ export const useGameStore = create<GameStoreState>()(
           set({
             mode: 'daily',
             activeDate: today,
-            activeTier: 'easy',
+            activeTier: 'hard',
             activeLevelNumber: 1,
             path: [],
             elapsedSeconds: 0,
@@ -956,7 +1035,10 @@ export const useGameStore = create<GameStoreState>()(
             dailySolves: {},
             archiveSolves: {},
             highestUnlockedLevel: 1,
+            totalLevelsCompleted: 0,
             levelSolves: {},
+            rewardClaims: {},
+            cryptoWithdrawals: [],
             practiceSolvesCount: 0,
             userRating: null,
             lastMilestoneCelebrated: null,
@@ -968,6 +1050,31 @@ export const useGameStore = create<GameStoreState>()(
     {
       name: 'dpc_state_v1',
       storage: createJSONStorage(() => localStorage),
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<GameStoreState>;
+        const merged = {
+          ...currentState,
+          ...persisted,
+          activeTier: 'hard' as Tier,
+          cryptoWithdrawals: Array.isArray(persisted.cryptoWithdrawals)
+            ? persisted.cryptoWithdrawals
+            : currentState.cryptoWithdrawals,
+        };
+        if (persisted.activeTier && persisted.activeTier !== 'hard' && merged.mode !== 'levels') {
+          const reloaded = loadBoardState(
+            merged,
+            merged.mode,
+            merged.activeDate,
+            'hard',
+            merged.activeLevelNumber
+          );
+          return {
+            ...merged,
+            ...reloaded,
+          };
+        }
+        return merged;
+      },
       partialize: (state) => ({
         mode: state.mode,
         activeDate: state.activeDate,
@@ -983,7 +1090,10 @@ export const useGameStore = create<GameStoreState>()(
         dailySolves: state.dailySolves,
         archiveSolves: state.archiveSolves,
         highestUnlockedLevel: state.highestUnlockedLevel,
+        totalLevelsCompleted: state.totalLevelsCompleted,
         levelSolves: state.levelSolves,
+        rewardClaims: state.rewardClaims,
+        cryptoWithdrawals: state.cryptoWithdrawals,
         practiceSolvesCount: state.practiceSolvesCount,
         tutorialDone: state.tutorialDone,
         userRating: state.userRating,

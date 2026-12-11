@@ -11,7 +11,7 @@ export function AboutPage() {
           Daily Puzzle Challenge is built around a single idea: a calm, focused daily logic puzzle that opens directly into play in under three seconds—with no splash screens, no login walls, and no interruptions before you move.
         </p>
         <p>
-          Every puzzle in Daily Path is deterministically generated from the current UTC date so players everywhere solve the exact same Easy (5×5), Medium (6×6), and Hard (7×7) boards each day.
+          Every puzzle in Daily Path is deterministically generated from the current UTC date so players everywhere solve the exact same 7×7 Hard board each day, alongside a 100,000,000-level Hard campaign scaling up to 8×8 grids.
         </p>
         <div>
           <Link to="/">

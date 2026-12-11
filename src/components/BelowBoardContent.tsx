@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
+  Award,
   Check,
   ChevronDown,
   Keyboard,
@@ -10,15 +12,17 @@ import { BUILD_UPDATED_DATE, FEATURES } from '../config/features';
 import {
   formatDisplayDate,
   formatPuzzleLabel,
+  formatTimeMmSs,
   getRecentDates,
   getTodayUtc,
 } from '../game/dates';
-import { Tier } from '../game/types';
+import { REWARD_MILESTONES } from '../game/levels';
 import { useGameStore } from '../store/useGameStore';
 import {
   getAnalyticsConsent,
   setAnalyticsConsent,
 } from '../utils/analytics';
+import { Link } from '../utils/router';
 import { Button, Card } from './ui/Primitives';
 
 const FAQ_ITEMS = [
@@ -27,24 +31,24 @@ const FAQ_ITEMS = [
     a: 'Yes. Daily Path is completely free in your browser with no downloads, no login wall, and no pre-game wait.',
   },
   {
-    q: 'Do I need an account?',
-    a: 'No account is required. You can start drawing on today’s puzzle immediately and your progress is saved locally in your browser.',
+    q: 'Why is only Hard mode available?',
+    a: 'Daily Path focuses exclusively on Hard logic challenges: a daily 7×7 Hard puzzle plus a 100,000,000-level Hard campaign scaling from 7×7 to 8×8 grids.',
   },
   {
     q: 'When does the daily puzzle change?',
-    a: 'New Easy, Medium, and Hard puzzles unlock every day at 00:00 UTC, identical for every player worldwide.',
+    a: 'A fresh 7×7 Hard puzzle unlocks every day at 00:00 UTC, identical for every player worldwide.',
   },
   {
     q: 'How is the streak counted?',
-    a: 'Solving at least one tier on the current UTC day extends your streak. Every 7 consecutive days earns a Streak Freeze that automatically protects one missed day.',
+    a: 'Solving the Hard puzzle on the current UTC day extends your streak. Every 7 consecutive days earns a Streak Freeze that automatically protects one missed day.',
   },
   {
-    q: 'Can I play past puzzles?',
-    a: 'Yes. Tap any of the recent days below or open the Archive page to play puzzles from the past 30 days. Archive solves count toward your total solved without altering your streak.',
+    q: 'How do 100-Million-Level Milestone Rewards work?',
+    a: 'As you clear Hard campaign levels from 100 up to 100,000,000, milestone tiers ($1 to $100,000) unlock for Google-authenticated players subject to manual operator verification.',
   },
   {
     q: 'Is my progress saved across devices?',
-    a: 'Progress is stored locally on your device. On the Stats page you can export a JSON backup file and import it on another browser or device.',
+    a: 'Yes. Sign in with Google to sync your progress to the cloud across devices, or export/import a local JSON backup from the Stats page anytime.',
   },
 ];
 
@@ -129,7 +133,7 @@ export const BelowBoardContent: React.FC<{ onScrollToBoard: () => void }> = ({
             <div>
               <h3 className="font-semibold text-base">3. Hit Numbers in Order</h3>
               <p className="text-sm text-[#555E6B] dark:text-[#9AA5B5] mt-1">
-                Reach each numbered checkpoint in ascending order, ending on the last one.
+                Follow the amber ring to each numbered checkpoint, ending on the last one.
               </p>
             </div>
           </Card>
@@ -171,27 +175,32 @@ export const BelowBoardContent: React.FC<{ onScrollToBoard: () => void }> = ({
         </div>
       </section>
 
-      {/* 3. Recent 7 Days Strip */}
+      {/* 3. Recent 7 Days Hard Strip */}
       <section aria-labelledby="recent-heading">
-        <h2
-          id="recent-heading"
-          className="text-xl sm:text-2xl font-bold tracking-tight mb-4"
-        >
-          Recent Puzzles
-        </h2>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <h2
+            id="recent-heading"
+            className="text-xl sm:text-2xl font-bold tracking-tight"
+          >
+            Recent Hard Puzzles
+          </h2>
+          <Link
+            to="/archive"
+            className="text-xs sm:text-sm font-semibold text-[#2B4C7E] dark:text-[#6C9BFF] hover:underline"
+          >
+            View 30-day Archive
+          </Link>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
           {recentDates.map((dateStr) => {
-            const solves = dailySolves[dateStr];
-            const solvedTiers = (['easy', 'medium', 'hard'] as Tier[]).filter(
-              (t) => Boolean(solves?.[t])
-            );
+            const hardSolve = dailySolves[dateStr]?.hard;
             const isToday = dateStr === today;
             return (
               <button
                 key={dateStr}
                 type="button"
                 onClick={() => {
-                  openArchivePuzzle(dateStr);
+                  openArchivePuzzle(dateStr, 'hard');
                   onScrollToBoard();
                 }}
                 className="text-left p-3 rounded-xl bg-white border border-[#E6E3DA] hover:border-[#2B4C7E] dark:bg-[#1A1F26] dark:border-[#2A313C] dark:hover:border-[#6C9BFF] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2B4C7E]"
@@ -203,13 +212,13 @@ export const BelowBoardContent: React.FC<{ onScrollToBoard: () => void }> = ({
                   {formatDisplayDate(dateStr)}
                 </div>
                 <div className="mt-2 flex items-center gap-1 text-xs font-medium">
-                  {solvedTiers.length > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-[#0D9488] dark:text-[#2DD4BF]">
-                      <Check className="w-3.5 h-3.5" />
-                      {solvedTiers.length}/3
+                  {hardSolve ? (
+                    <span className="inline-flex items-center gap-1 text-[#0D9488] dark:text-[#2DD4BF] font-mono tabular-nums">
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                      {formatTimeMmSs(hardSolve.timeSeconds)}
                     </span>
                   ) : (
-                    <span className="text-[#555E6B] dark:text-[#9AA5B5]">Play</span>
+                    <span className="text-[#555E6B] dark:text-[#9AA5B5]">Play Hard</span>
                   )}
                 </div>
               </button>
@@ -218,7 +227,48 @@ export const BelowBoardContent: React.FC<{ onScrollToBoard: () => void }> = ({
         </div>
       </section>
 
-      {/* 4. Game Info / Stat Block (Real local data only) */}
+      {/* 4. 100-Million-Level Hard Campaign Rewards Preview */}
+      <section aria-labelledby="campaign-preview-heading">
+        <Card className="p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                id="campaign-preview-heading"
+                className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2"
+              >
+                <Award className="w-5 h-5 text-[#D97706]" />
+                100-Million-Level Hard Campaign &amp; Milestones
+              </h2>
+              <p className="text-sm text-[#555E6B] dark:text-[#9AA5B5] mt-1">
+                Play 7×7 and 8×8 Hard levels non-stop and unlock milestone reward claims (Google Sign-In &amp; operator review required).
+              </p>
+            </div>
+            <Link to="/levels">
+              <Button variant="primary" size="sm">
+                <span>Open Levels</span>
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+            {REWARD_MILESTONES.map((m) => (
+              <div
+                key={m.levelsRequired}
+                className="rounded-xl bg-[#F7F6F2] dark:bg-[#13171D] border border-[#E6E3DA] dark:border-[#252C37] p-2.5 text-center"
+              >
+                <div className="font-mono font-bold text-base tabular-nums text-[#171A1F] dark:text-[#F1F3F6]">
+                  {m.label}
+                </div>
+                <div className="text-[11px] text-[#555E6B] dark:text-[#9AA5B5] tabular-nums mt-0.5">
+                  {m.levelsRequired.toLocaleString()} lvls
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </section>
+
+      {/* 5. Game Info / Stat Block */}
       <section aria-labelledby="about-game-heading">
         <h2
           id="about-game-heading"
@@ -244,16 +294,16 @@ export const BelowBoardContent: React.FC<{ onScrollToBoard: () => void }> = ({
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Genre</dt>
-              <dd className="font-semibold mt-0.5">Puzzle Games</dd>
+              <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Difficulty</dt>
+              <dd className="font-semibold mt-0.5">Hard Only (7×7 &amp; 8×8)</dd>
             </div>
             <div>
               <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Devices</dt>
               <dd className="font-semibold mt-0.5">Desktop, phone, tablet</dd>
             </div>
             <div>
-              <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Developer</dt>
-              <dd className="font-semibold mt-0.5">Daily Puzzle Challenge</dd>
+              <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Campaign</dt>
+              <dd className="font-semibold mt-0.5 tabular-nums">100,000,000 Levels</dd>
             </div>
             <div>
               <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Last Updated</dt>
@@ -261,13 +311,13 @@ export const BelowBoardContent: React.FC<{ onScrollToBoard: () => void }> = ({
             </div>
             <div>
               <dt className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">Save Storage</dt>
-              <dd className="font-semibold mt-0.5">On-device (No login)</dd>
+              <dd className="font-semibold mt-0.5">Cloud Sync + Local</dd>
             </div>
           </dl>
         </Card>
       </section>
 
-      {/* 5. FAQ Accordion (matches FAQPage JSON-LD) */}
+      {/* 6. FAQ Accordion (matches FAQPage JSON-LD) */}
       <section aria-labelledby="faq-heading">
         <h2 id="faq-heading" className="text-xl sm:text-2xl font-bold tracking-tight mb-4">
           Frequently Asked Questions

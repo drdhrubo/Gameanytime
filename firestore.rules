@@ -17,6 +17,12 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'drdhrubo3429@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -27,6 +33,26 @@ service cloud.firestore {
 
     function existing() {
       return resource.data;
+    }
+
+    function isValidMilestonePair(levels, usd) {
+      return (levels == 100 && usd == 1)
+        || (levels == 1000 && usd == 5)
+        || (levels == 10000 && usd == 10)
+        || (levels == 50000 && usd == 200)
+        || (levels == 100000 && usd == 1000)
+        || (levels == 1000000 && usd == 20000)
+        || (levels == 100000000 && usd == 100000);
+    }
+
+    function maxEarnedUsdForLevels(completed) {
+      return (completed >= 100 ? 1 : 0)
+        + (completed >= 1000 ? 5 : 0)
+        + (completed >= 10000 ? 10 : 0)
+        + (completed >= 50000 ? 200 : 0)
+        + (completed >= 100000 ? 1000 : 0)
+        + (completed >= 1000000 ? 20000 : 0)
+        + (completed >= 100000000 ? 100000 : 0);
     }
 
     function isValidUserProfile(data, userId) {
@@ -56,10 +82,10 @@ service cloud.firestore {
         && data.displayName.size() <= 80
         && data.highestUnlockedLevel is int
         && data.highestUnlockedLevel >= 1
-        && data.highestUnlockedLevel <= 100
+        && data.highestUnlockedLevel <= 100000000
         && data.totalLevelsCompleted is int
         && data.totalLevelsCompleted >= 0
-        && data.totalLevelsCompleted <= 100
+        && data.totalLevelsCompleted <= 100000000
         && (!('userRating' in data) || (data.userRating is int && data.userRating >= 1 && data.userRating <= 5))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -90,7 +116,7 @@ service cloud.firestore {
         && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
         && data.levelNumber is int
         && data.levelNumber >= 1
-        && data.levelNumber <= 100
+        && data.levelNumber <= 100000000
         && data.timeSeconds is int
         && data.timeSeconds >= 0
         && data.timeSeconds <= 86400
@@ -141,9 +167,91 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidRewardClaim(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'milestoneLevels',
+          'rewardUsd',
+          'levelsCompletedAtClaim',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'milestoneLevels',
+          'rewardUsd',
+          'levelsCompletedAtClaim',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.milestoneLevels is int
+        && data.rewardUsd is int
+        && isValidMilestonePair(data.milestoneLevels, data.rewardUsd)
+        && data.levelsCompletedAtClaim is int
+        && data.levelsCompletedAtClaim >= data.milestoneLevels
+        && data.levelsCompletedAtClaim <= 100000000
+        && data.status in ['pending_review', 'approved', 'paid']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCryptoWithdrawal(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'asset',
+          'walletAddress',
+          'amountUsd',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'asset',
+          'walletAddress',
+          'amountUsd',
+          'status',
+          'txHash',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.asset in ['USDT_TRC20', 'USDT_ERC20', 'USDC_SOL', 'BTC', 'ETH', 'SOL']
+        && data.walletAddress is string
+        && data.walletAddress.size() >= 20
+        && data.walletAddress.size() <= 128
+        && data.walletAddress.matches('^[a-zA-Z0-9]+$')
+        && data.amountUsd is int
+        && data.amountUsd >= 500
+        && data.amountUsd <= 121216
+        && data.status in ['pending_review', 'approved', 'paid']
+        && (!('txHash' in data) || (data.txHash is string && data.txHash.size() >= 1 && data.txHash.size() <= 128 && data.txHash.matches('^[a-zA-Z0-9]+$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
-      allow get: if isValidId(userId) && isVerifiedOwner(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+      allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isVerifiedOwner(userId)
         && isValidUserProfile(incoming(), userId)
@@ -165,8 +273,11 @@ service cloud.firestore {
       allow delete: if false;
 
       match /levelSolves/{levelId} {
-        allow get: if isValidId(userId) && isValidId(levelId) && isVerifiedOwner(userId);
-        allow list: if isValidId(userId) && isVerifiedOwner(userId) && resource.data.uid == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(levelId) && (isVerifiedOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isVerifiedOwner(userId) && resource.data.uid == request.auth.uid)
+          || isAdmin()
+        );
         allow create: if isValidId(userId)
           && isValidId(levelId)
           && isVerifiedOwner(userId)
@@ -192,8 +303,11 @@ service cloud.firestore {
       }
 
       match /dailySolves/{solveId} {
-        allow get: if isValidId(userId) && isValidId(solveId) && isVerifiedOwner(userId);
-        allow list: if isValidId(userId) && isVerifiedOwner(userId) && resource.data.uid == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(solveId) && (isVerifiedOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isVerifiedOwner(userId) && resource.data.uid == request.auth.uid)
+          || isAdmin()
+        );
         allow create: if isValidId(userId)
           && isValidId(solveId)
           && isVerifiedOwner(userId)
@@ -201,6 +315,69 @@ service cloud.firestore {
           && isValidDailySolve(incoming(), userId)
           && incoming().createdAt == request.time;
         allow update: if false;
+        allow delete: if false;
+      }
+
+      match /rewardClaims/{claimId} {
+        allow get: if isValidId(userId) && isValidId(claimId) && (isVerifiedOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isVerifiedOwner(userId) && resource.data.uid == request.auth.uid)
+          || isAdmin()
+        );
+        allow create: if isValidId(userId)
+          && isValidId(claimId)
+          && isVerifiedOwner(userId)
+          && isValidRewardClaim(incoming(), userId)
+          && claimId == ('milestone_' + string(incoming().milestoneLevels))
+          && incoming().status == 'pending_review'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.totalLevelsCompleted >= incoming().milestoneLevels;
+        allow update: if isValidId(userId)
+          && isValidId(claimId)
+          && isAdmin()
+          && isValidRewardClaim(incoming(), userId)
+          && existing().status != 'paid'
+          && incoming().uid == existing().uid
+          && incoming().milestoneLevels == existing().milestoneLevels
+          && incoming().rewardUsd == existing().rewardUsd
+          && incoming().levelsCompletedAtClaim == existing().levelsCompletedAtClaim
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /cryptoWithdrawals/{withdrawalId} {
+        allow get: if isValidId(userId) && isValidId(withdrawalId) && (isVerifiedOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isVerifiedOwner(userId) && resource.data.uid == request.auth.uid)
+          || isAdmin()
+        );
+        allow create: if isValidId(userId)
+          && isValidId(withdrawalId)
+          && isVerifiedOwner(userId)
+          && isValidCryptoWithdrawal(incoming(), userId)
+          && !('txHash' in incoming())
+          && incoming().status == 'pending_review'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && maxEarnedUsdForLevels(get(/databases/$(database)/documents/users/$(userId)).data.totalLevelsCompleted) >= incoming().amountUsd;
+        allow update: if isValidId(userId)
+          && isValidId(withdrawalId)
+          && isAdmin()
+          && isValidCryptoWithdrawal(incoming(), userId)
+          && existing().status != 'paid'
+          && incoming().uid == existing().uid
+          && incoming().displayName == existing().displayName
+          && incoming().asset == existing().asset
+          && incoming().walletAddress == existing().walletAddress
+          && incoming().amountUsd == existing().amountUsd
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'txHash', 'updatedAt']);
         allow delete: if false;
       }
     }

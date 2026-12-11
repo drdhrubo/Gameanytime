@@ -1,8 +1,16 @@
-import React from 'react';
-import { CheckCircle2, Cloud, LogOut, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Cloud, LogOut, RefreshCw, Users } from 'lucide-react';
 import { getTodayUtc } from '../game/dates';
 import { TOTAL_LEVELS } from '../game/levels';
 import { calculateStreaks } from '../game/retention';
+import {
+  ADMIN_OPERATOR_EMAIL,
+  OperatorUserSummary,
+  fetchOperatorUsersAndClaims,
+  updateOperatorClaimStatus,
+  updateOperatorWithdrawalStatus,
+} from '../services/cloudSync';
+import { calculateEarnedMoneySummary } from '../game/levels';
 import { useGameStore } from '../store/useGameStore';
 import { useAuth } from './AuthProvider';
 import { Button, Modal } from './ui/Primitives';
@@ -16,12 +24,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
   const { user, syncing, authError, signInWithGoogle, signOutUser, clearAuthError } =
     useAuth();
   const levelSolves = useGameStore((s) => s.levelSolves);
+  const cryptoWithdrawals = useGameStore((s) => s.cryptoWithdrawals);
+  const totalLevelsCompleted = useGameStore((s) => s.totalLevelsCompleted);
   const dailySolves = useGameStore((s) => s.dailySolves);
   const highestUnlockedLevel = useGameStore((s) => s.highestUnlockedLevel);
 
-  const completedLevels = Object.keys(levelSolves).length;
-  const totalStars = Object.values(levelSolves).reduce((acc, rec) => acc + rec.stars, 0);
+  const [operatorUsers, setOperatorUsers] = useState<OperatorUserSummary[]>([]);
+  const [loadingOperator, setLoadingOperator] = useState(false);
+
+  const isOperator =
+    Boolean(user?.emailVerified) &&
+    user?.email?.toLowerCase() === ADMIN_OPERATOR_EMAIL.toLowerCase();
+
+  const completedLevels = Math.max(
+    totalLevelsCompleted,
+    Object.keys(levelSolves).length
+  );
+  const moneySummary = calculateEarnedMoneySummary(completedLevels, cryptoWithdrawals);
   const currentStreak = calculateStreaks(dailySolves, getTodayUtc()).currentStreak;
+
+  const loadOperatorOverview = useCallback(async () => {
+    if (!isOperator) return;
+    setLoadingOperator(true);
+    try {
+      const list = await fetchOperatorUsersAndClaims();
+      setOperatorUsers(list);
+    } catch (err) {
+      console.error('Operator directory load failed:', err);
+    } finally {
+      setLoadingOperator(false);
+    }
+  }, [isOperator]);
+
+  useEffect(() => {
+    if (open && isOperator) {
+      void loadOperatorOverview();
+    }
+  }, [open, isOperator, loadOperatorOverview]);
 
   const handleClose = () => {
     clearAuthError();
@@ -33,7 +72,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
       open={open}
       onClose={handleClose}
       title={user ? 'Your Account' : 'Sign In & Cloud Sync'}
-      maxWidthClass="max-w-md"
+      maxWidthClass={isOperator ? 'max-w-xl' : 'max-w-md'}
     >
       {user ? (
         <div className="space-y-5">
@@ -77,19 +116,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
 
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-xl bg-[#F7F6F2] dark:bg-[#13171D] border border-[#E6E3DA] dark:border-[#252C37] p-3 text-center">
-              <div className="font-mono text-lg font-bold tabular-nums">
-                {completedLevels}/{TOTAL_LEVELS}
+              <div className="font-mono text-base font-bold tabular-nums truncate">
+                {completedLevels.toLocaleString()}
               </div>
-              <div className="text-[11px] text-[#555E6B] dark:text-[#9AA5B5]">Levels</div>
+              <div className="text-[11px] text-[#555E6B] dark:text-[#9AA5B5]">
+                of {TOTAL_LEVELS.toLocaleString()}
+              </div>
             </div>
             <div className="rounded-xl bg-[#F7F6F2] dark:bg-[#13171D] border border-[#E6E3DA] dark:border-[#252C37] p-3 text-center">
-              <div className="font-mono text-lg font-bold tabular-nums">
-                {totalStars}
+              <div className="font-mono text-base font-bold tabular-nums text-[#0D9488] dark:text-[#2DD4BF]">
+                ${moneySummary.totalEarnedUsd.toLocaleString()}
               </div>
-              <div className="text-[11px] text-[#555E6B] dark:text-[#9AA5B5]">Stars</div>
+              <div className="text-[11px] text-[#555E6B] dark:text-[#9AA5B5]">Won</div>
             </div>
             <div className="rounded-xl bg-[#F7F6F2] dark:bg-[#13171D] border border-[#E6E3DA] dark:border-[#252C37] p-3 text-center">
-              <div className="font-mono text-lg font-bold tabular-nums">
+              <div className="font-mono text-base font-bold tabular-nums">
                 {currentStreak}d
               </div>
               <div className="text-[11px] text-[#555E6B] dark:text-[#9AA5B5]">Streak</div>
@@ -97,8 +138,125 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
           </div>
 
           <p className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">
-            Unlocked up to Level {highestUnlockedLevel}. All daily solves, archive completions, and 100-level stars stay backed up across devices.
+            Unlocked up to Level {highestUnlockedLevel.toLocaleString()}. Daily solves, archive completions, and milestone claims stay backed up across devices.
           </p>
+
+          {isOperator && (
+            <div className="rounded-xl border border-[#DEDBD2] dark:border-[#2E3642] bg-[#F7F6F2] dark:bg-[#13171D] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <Users className="w-4 h-4 text-[#2B4C7E] dark:text-[#6C9BFF]" />
+                  <span>Operator Directory · Signed-In Players ({operatorUsers.length})</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void loadOperatorOverview()}
+                  disabled={loadingOperator}
+                >
+                  {loadingOperator ? 'Refreshing...' : 'Refresh'}
+                </Button>
+              </div>
+
+              {operatorUsers.length === 0 ? (
+                <p className="text-xs text-[#555E6B] dark:text-[#9AA5B5]">
+                  {loadingOperator ? 'Loading player accounts...' : 'No synced player profiles yet.'}
+                </p>
+              ) : (
+                <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                  {operatorUsers.map((u) => (
+                    <div
+                      key={u.uid}
+                      className="rounded-lg bg-white dark:bg-[#1A1F26] border border-[#E6E3DA] dark:border-[#252C37] p-2.5 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold truncate">{u.displayName}</span>
+                        <span className="font-mono tabular-nums text-[#555E6B] dark:text-[#9AA5B5]">
+                          {u.totalLevelsCompleted.toLocaleString()} solved (Lv {u.highestUnlockedLevel.toLocaleString()})
+                        </span>
+                      </div>
+                      {u.claims.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#ECE9E0] dark:border-[#252C37]">
+                          {u.claims.map((c) => (
+                            <div
+                              key={c.milestoneLevels}
+                              className="inline-flex items-center gap-1.5 text-[11px] bg-[#F7F6F2] dark:bg-[#13171D] px-2 py-1 rounded-md border border-[#E6E3DA] dark:border-[#2A313C]"
+                            >
+                              <span className="font-semibold">
+                                {c.milestoneLevels.toLocaleString()} (${c.rewardUsd.toLocaleString()}) · {c.status}
+                              </span>
+                              {c.status === 'pending_review' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await updateOperatorClaimStatus(u.uid, c.milestoneLevels, 'approved');
+                                    await loadOperatorOverview();
+                                  }}
+                                  className="text-[#2B4C7E] dark:text-[#6C9BFF] font-semibold hover:underline cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {c.status !== 'paid' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await updateOperatorClaimStatus(u.uid, c.milestoneLevels, 'paid');
+                                    await loadOperatorOverview();
+                                  }}
+                                  className="text-[#0D9488] dark:text-[#2DD4BF] font-semibold hover:underline cursor-pointer"
+                                >
+                                  Mark Paid
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {u.withdrawals.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#ECE9E0] dark:border-[#252C37]">
+                          {u.withdrawals.map((w) => (
+                            <div
+                              key={w.id}
+                              className="inline-flex flex-wrap items-center gap-1.5 text-[11px] bg-[#F7F6F2] dark:bg-[#13171D] px-2 py-1 rounded-md border border-[#E6E3DA] dark:border-[#2A313C]"
+                            >
+                              <span className="font-semibold">
+                                {w.asset} ${w.amountUsd.toLocaleString()} ({w.walletAddress.slice(0, 6)}...{w.walletAddress.slice(-4)}) · {w.status}
+                              </span>
+                              {w.status === 'pending_review' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await updateOperatorWithdrawalStatus(u.uid, w.id, 'approved');
+                                    await loadOperatorOverview();
+                                  }}
+                                  className="text-[#2B4C7E] dark:text-[#6C9BFF] font-semibold hover:underline cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {w.status !== 'paid' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await updateOperatorWithdrawalStatus(u.uid, w.id, 'paid');
+                                    await loadOperatorOverview();
+                                  }}
+                                  className="text-[#0D9488] dark:text-[#2DD4BF] font-semibold hover:underline cursor-pointer"
+                                >
+                                  Mark Paid
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {authError && (
             <p className="text-xs font-medium text-[#DC2626] dark:text-[#F87171]">
@@ -128,10 +286,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
             <Cloud className="w-5 h-5 text-[#2B4C7E] dark:text-[#6C9BFF] shrink-0 mt-0.5" />
             <div className="text-sm text-[#4A5362] dark:text-[#A3AEBE] space-y-1">
               <p className="font-semibold text-[#171A1F] dark:text-[#F1F3F6]">
-                Save your streaks & 100-level progress
+                Save your streaks & milestone claims
               </p>
               <p className="text-xs leading-relaxed">
-                Sign in with Google to merge your local solves into your account and continue from any device.
+                Sign in with Google to merge your local solves into your account and submit reward milestone claims from any device.
               </p>
             </div>
           </div>
